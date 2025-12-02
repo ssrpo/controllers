@@ -14,7 +14,8 @@ namespace cartesian_velocity_controller
 
   CartesianVelocityTeleopController::CartesianVelocityTeleopController()
       : ControllerInterface(), latest_twist_(), filtered_linear_(Eigen::Vector3d::Zero()),
-        filtered_angular_(Eigen::Vector3d::Zero())
+        filtered_angular_(Eigen::Vector3d::Zero()),
+        current_orientation_(Eigen::Quaterniond::Identity())
   {
     // Initialize twist command to zero
     latest_twist_.linear.x = 0.0;
@@ -128,6 +129,11 @@ namespace cartesian_velocity_controller
   controller_interface::return_type CartesianVelocityTeleopController::update(
       const rclcpp::Time & /*time*/, const rclcpp::Duration &period)
   {
+    // Get current EE pose.
+    robot_interfaces::CartesianPosition temp_pose =
+        robot_vel_interface_->getCurrentEndEffectorPose();
+    current_orientation_ = temp_pose.quaternion;
+
     // Convert the latest teleop Twist into raw Eigen vectors (no mode gating yet)
     Eigen::Vector3d raw_linear(latest_twist_.linear.x, latest_twist_.linear.y,
                                latest_twist_.linear.z);
@@ -167,6 +173,11 @@ namespace cartesian_velocity_controller
     // Apply teleop mode selection on the filtered Cartesian velocities
     Eigen::Vector3d cartesian_linear_velocity = filtered_linear_;
     Eigen::Vector3d cartesian_angular_velocity = filtered_angular_;
+
+    // Rotation from End-Effector frame to Base frame
+    const Eigen::Matrix3d R_BE = current_orientation_.toRotationMatrix();
+    // Convert joystick angular velocity (EE frame) to Base frame
+    cartesian_angular_velocity = R_BE * cartesian_angular_velocity;
 
     switch (mode_)
     {
