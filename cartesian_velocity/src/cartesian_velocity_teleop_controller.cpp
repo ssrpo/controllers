@@ -42,9 +42,12 @@ namespace cartesian_velocity_controller
   controller_interface::InterfaceConfiguration CartesianVelocityTeleopController::
       state_interface_configuration() const
   {
-    // This controller does not use state interfaces
-    return controller_interface::InterfaceConfiguration{
-        controller_interface::interface_configuration_type::NONE};
+    controller_interface::InterfaceConfiguration config;
+    config.type = controller_interface::interface_configuration_type::INDIVIDUAL;
+    robot_vel_interface_->set_states_names();
+
+    config.names = robot_vel_interface_->get_states_names();
+    return config;
   }
 
   CallbackReturn CartesianVelocityTeleopController::on_init()
@@ -116,6 +119,7 @@ namespace cartesian_velocity_controller
   {
     // Assign the loaned command interfaces to the Franka Cartesian velocity interface
     robot_vel_interface_->assign_loaned_command(command_interfaces_);
+    robot_vel_interface_->assign_loaned_state(state_interfaces_);
     return CallbackReturn::SUCCESS;
   }
 
