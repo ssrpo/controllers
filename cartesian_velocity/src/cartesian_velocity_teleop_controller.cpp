@@ -237,7 +237,6 @@ namespace cartesian_velocity_controller
     {
       const Eigen::Matrix3d R_BE = current_orientation_.toRotationMatrix();
       cartesian_angular_velocity = R_BE * cartesian_angular_velocity;
-      cartesian_linear_velocity = R_BE * cartesian_linear_velocity;
     }
     // else: base frame -> do nothing
 
