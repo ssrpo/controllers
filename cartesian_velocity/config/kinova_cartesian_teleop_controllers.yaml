@@ -44,6 +44,7 @@ cartesian_velocity_teleop_controller:
     # Frame names must match the robot URDF model
     base_frame: "base_link"
     tool_frame: "end_effector_link"
+    input_twist_frame: "base"   # "base" or "ee"
     # Controller parameters
     gain: 1.0
     initial_filter_cutoff_frequency: 2.0

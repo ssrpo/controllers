@@ -89,6 +89,10 @@ namespace cartesian_velocity_controller
     {
       get_node()->declare_parameter("tool_frame", "tool_frame");
     }
+    if (!get_node()->has_parameter("input_twist_frame"))
+    {
+      get_node()->declare_parameter("input_twist_frame", "base");
+    }
 
     // Read controller and filter parameters from server
     gain_ = get_node()->get_parameter("gain").as_double();
@@ -96,6 +100,16 @@ namespace cartesian_velocity_controller
         get_node()->get_parameter("initial_filter_cutoff_frequency").as_double();
     max_linear_delta_ = get_node()->get_parameter("max_linear_delta").as_double();
     max_angular_delta_ = get_node()->get_parameter("max_angular_delta").as_double();
+    input_twist_frame_ = get_node()->get_parameter("input_twist_frame").as_string();
+    // sanitize
+    std::transform(input_twist_frame_.begin(), input_twist_frame_.end(), input_twist_frame_.begin(), ::tolower);
+    if (input_twist_frame_ != "base" && input_twist_frame_ != "ee")
+    {
+      RCLCPP_WARN(get_node()->get_logger(),
+                  "Invalid input_twist_frame '%s'. Use 'base' or 'ee'. Defaulting to 'base'.",
+                  input_twist_frame_.c_str());
+      input_twist_frame_ = "base";
+    }
 
     // Logging
     RCLCPP_INFO(get_node()->get_logger(), "Cartesian Velocity Teleop Controller: ");
@@ -104,6 +118,7 @@ namespace cartesian_velocity_controller
                 initial_filter_cutoff_frequency_);
     RCLCPP_INFO(get_node()->get_logger(), "  max_linear_delta: %.4f", max_linear_delta_);
     RCLCPP_INFO(get_node()->get_logger(), "  max_angular_delta: %.4f", max_angular_delta_);
+    RCLCPP_INFO(get_node()->get_logger(), "  input_twist_frame: %s", input_twist_frame_.c_str());
 
     std::string robot_type = get_node()->get_parameter("robot_type").as_string();
     robot_vel_interface_ = robot_interfaces::create_robot_component(robot_type);
@@ -150,7 +165,8 @@ namespace cartesian_velocity_controller
   controller_interface::return_type CartesianVelocityTeleopController::update(
       const rclcpp::Time & /*time*/, const rclcpp::Duration &period)
   {
-    static unsigned int call_count = 0;
+    // static unsigned int call_count = 0;
+    /*
     if (++call_count % 100 == 0)  // Log every 100 calls
     {
       RCLCPP_DEBUG(get_node()->get_logger(),
@@ -159,7 +175,8 @@ namespace cartesian_velocity_controller
                   latest_twist_.linear.x, latest_twist_.linear.y, latest_twist_.linear.z,
                   latest_twist_.angular.x, latest_twist_.angular.y, latest_twist_.angular.z);
     }
-    
+    */
+
     // Get current EE pose.
     robot_interfaces::CartesianPosition temp_pose =
         robot_vel_interface_->getCurrentEndEffectorPose();
@@ -172,6 +189,7 @@ namespace cartesian_velocity_controller
                                 latest_twist_.angular.z);
 
     // Log command if there's any non-zero value
+    /*
     if (raw_linear.norm() > 0.001 || raw_angular.norm() > 0.001)
     {
       RCLCPP_INFO(get_node()->get_logger(),
@@ -179,6 +197,7 @@ namespace cartesian_velocity_controller
                   raw_linear[0], raw_linear[1], raw_linear[2],
                   raw_angular[0], raw_angular[1], raw_angular[2]);
     }
+    */
 
     // Compute alpha from desired cutoff frequency: alpha = T / (T + tau)
     const double dt_sec = period.seconds();
@@ -214,10 +233,13 @@ namespace cartesian_velocity_controller
     Eigen::Vector3d cartesian_linear_velocity = filtered_linear_;
     Eigen::Vector3d cartesian_angular_velocity = filtered_angular_;
 
-    // Rotation from End-Effector frame to Base frame
-    const Eigen::Matrix3d R_BE = current_orientation_.toRotationMatrix();
-    // Convert joystick angular velocity (EE frame) to Base frame
-    cartesian_angular_velocity = R_BE * cartesian_angular_velocity;
+    if (input_twist_frame_ == "ee")
+    {
+      const Eigen::Matrix3d R_BE = current_orientation_.toRotationMatrix();
+      cartesian_angular_velocity = R_BE * cartesian_angular_velocity;
+      cartesian_linear_velocity = R_BE * cartesian_linear_velocity;
+    }
+    // else: base frame -> do nothing
 
     switch (mode_)
     {
@@ -243,16 +265,19 @@ namespace cartesian_velocity_controller
     robot_interfaces::CartesianVelocity vel_cmd;
     vel_cmd.linear = cartesian_linear_velocity;
     vel_cmd.angular = cartesian_angular_velocity;
-    
+
     // Log if sending non-zero command
+    /*
     if (cartesian_linear_velocity.norm() > 0.001 || cartesian_angular_velocity.norm() > 0.001)
     {
       RCLCPP_INFO(get_node()->get_logger(),
                   "Setting velocity command: lin[%.4f, %.4f, %.4f] ang[%.4f, %.4f, %.4f]",
-                  cartesian_linear_velocity[0], cartesian_linear_velocity[1], cartesian_linear_velocity[2],
-                  cartesian_angular_velocity[0], cartesian_angular_velocity[1], cartesian_angular_velocity[2]);
+                  cartesian_linear_velocity[0], cartesian_linear_velocity[1],
+    cartesian_linear_velocity[2], cartesian_angular_velocity[0], cartesian_angular_velocity[1],
+    cartesian_angular_velocity[2]);
     }
-    
+    */
+
     if (robot_vel_interface_->setCommand(vel_cmd))
     {
       return controller_interface::return_type::OK;
@@ -323,10 +348,12 @@ namespace cartesian_velocity_controller
     // Map TeleopCmd.mode to internal TeleopMode
     mode_ = fromMsgMode(msg->mode);
 
+    /*
     RCLCPP_DEBUG(get_node()->get_logger(),
                  "Received teleop command: lin[%.4f, %.4f, %.4f] ang[%.4f, %.4f, %.4f] mode=%u",
                  msg->twist.linear.x, msg->twist.linear.y, msg->twist.linear.z,
                  msg->twist.angular.x, msg->twist.angular.y, msg->twist.angular.z, msg->mode);
+    */
   }
 
 } // namespace cartesian_velocity_controller
