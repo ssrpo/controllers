@@ -81,6 +81,14 @@ namespace cartesian_velocity_controller
     {
       get_node()->declare_parameter("max_angular_delta", 0.014);
     }
+    if (!get_node()->has_parameter("base_frame"))
+    {
+      get_node()->declare_parameter("base_frame", "base_link");
+    }
+    if (!get_node()->has_parameter("tool_frame"))
+    {
+      get_node()->declare_parameter("tool_frame", "tool_frame");
+    }
 
     // Read controller and filter parameters from server
     gain_ = get_node()->get_parameter("gain").as_double();
@@ -105,6 +113,15 @@ namespace cartesian_velocity_controller
                    robot_type.c_str());
       return CallbackReturn::ERROR;
     }
+
+    // Pass controller's node interfaces to robot interface for topic subscriptions
+    // Robot interface will subscribe to /robot_description and /joint_states topics
+    robot_vel_interface_->setNodeInterfaces(get_node());
+
+    // Pass frame names for KDL chain extraction
+    std::string base_frame = get_node()->get_parameter("base_frame").as_string();
+    std::string tool_frame = get_node()->get_parameter("tool_frame").as_string();
+    robot_vel_interface_->setFrameNames(base_frame, tool_frame);
 
     // Reset LPF state
     filtered_linear_.setZero();
@@ -133,6 +150,16 @@ namespace cartesian_velocity_controller
   controller_interface::return_type CartesianVelocityTeleopController::update(
       const rclcpp::Time & /*time*/, const rclcpp::Duration &period)
   {
+    static unsigned int call_count = 0;
+    if (++call_count % 100 == 0)  // Log every 100 calls
+    {
+      RCLCPP_DEBUG(get_node()->get_logger(),
+                  "Update call #%u: cmd=[%.3f, %.3f, %.3f, %.3f, %.3f, %.3f]",
+                  call_count,
+                  latest_twist_.linear.x, latest_twist_.linear.y, latest_twist_.linear.z,
+                  latest_twist_.angular.x, latest_twist_.angular.y, latest_twist_.angular.z);
+    }
+    
     // Get current EE pose.
     robot_interfaces::CartesianPosition temp_pose =
         robot_vel_interface_->getCurrentEndEffectorPose();
@@ -143,6 +170,15 @@ namespace cartesian_velocity_controller
                                latest_twist_.linear.z);
     Eigen::Vector3d raw_angular(latest_twist_.angular.x, latest_twist_.angular.y,
                                 latest_twist_.angular.z);
+
+    // Log command if there's any non-zero value
+    if (raw_linear.norm() > 0.001 || raw_angular.norm() > 0.001)
+    {
+      RCLCPP_INFO(get_node()->get_logger(),
+                  "Update: raw_lin[%.3f, %.3f, %.3f] raw_ang[%.3f, %.3f, %.3f]",
+                  raw_linear[0], raw_linear[1], raw_linear[2],
+                  raw_angular[0], raw_angular[1], raw_angular[2]);
+    }
 
     // Compute alpha from desired cutoff frequency: alpha = T / (T + tau)
     const double dt_sec = period.seconds();
@@ -207,6 +243,16 @@ namespace cartesian_velocity_controller
     robot_interfaces::CartesianVelocity vel_cmd;
     vel_cmd.linear = cartesian_linear_velocity;
     vel_cmd.angular = cartesian_angular_velocity;
+    
+    // Log if sending non-zero command
+    if (cartesian_linear_velocity.norm() > 0.001 || cartesian_angular_velocity.norm() > 0.001)
+    {
+      RCLCPP_INFO(get_node()->get_logger(),
+                  "Setting velocity command: lin[%.4f, %.4f, %.4f] ang[%.4f, %.4f, %.4f]",
+                  cartesian_linear_velocity[0], cartesian_linear_velocity[1], cartesian_linear_velocity[2],
+                  cartesian_angular_velocity[0], cartesian_angular_velocity[1], cartesian_angular_velocity[2]);
+    }
+    
     if (robot_vel_interface_->setCommand(vel_cmd))
     {
       return controller_interface::return_type::OK;
@@ -276,6 +322,11 @@ namespace cartesian_velocity_controller
 
     // Map TeleopCmd.mode to internal TeleopMode
     mode_ = fromMsgMode(msg->mode);
+
+    RCLCPP_DEBUG(get_node()->get_logger(),
+                 "Received teleop command: lin[%.4f, %.4f, %.4f] ang[%.4f, %.4f, %.4f] mode=%u",
+                 msg->twist.linear.x, msg->twist.linear.y, msg->twist.linear.z,
+                 msg->twist.angular.x, msg->twist.angular.y, msg->twist.angular.z, msg->mode);
   }
 
 } // namespace cartesian_velocity_controller
