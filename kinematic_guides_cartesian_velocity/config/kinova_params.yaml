@@ -44,6 +44,8 @@ kinematic_guides_cartesian_velocity:
     base_frame: "base_link"
     tool_frame: "end_effector_link"
     input_twist_frame: "base"  # "base" or "ee"
+    # Use RT joint buffer for FK readings (default false; rely on joint_states)
+    use_rt_joint_buffer: false
 
 goal_marker_publisher:
   ros__parameters:

@@ -40,6 +40,14 @@ kinematic_guides_cartesian_velocity:
     eps_r_reach_deg:  10.0
     reach_dwell_ms:   300
     robot_type: "franka_velocity"
+    robot_description: ""
+    # Forward Kinematics Configuration (URDF-driven)
+    # Frame names must match the robot URDF model
+    base_frame: "base"
+    tool_frame: "fr3_hand_tcp"
+    input_twist_frame: "base"  # "base" or "ee"
+    # Use RT joint buffer for FK readings (default false; rely on joint_states)
+    use_rt_joint_buffer: false
 
 goal_marker_publisher:
   ros__parameters:

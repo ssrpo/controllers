@@ -225,7 +225,7 @@ namespace cartesian_velocity_controller
     double max_angular_delta_;
 
     // Input twist frame selection: "base" or "ee"
-    std::string input_twist_frame_ {"base"};
+    std::string input_twist_frame_{"base"};
 
     // Plotting publishers
     rclcpp::Publisher<geometry_msgs::msg::Twist>::SharedPtr latest_twist_pub_;

@@ -1,5 +1,8 @@
 #include "kinematic_guides_cartesian_velocity/shared_control_cartesian_velocity.hpp"
 #include "pluginlib/class_list_macros.hpp"
+#include <chrono>
+#include <functional>
+// Franka-specific header not needed here; using generic interfaces via factory
 
 namespace cartesian_velocity_controller
 {

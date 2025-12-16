@@ -28,7 +28,7 @@ def load_and_apply_prefix(yaml_path, prefix):
     # Replace ${prefix} placeholders in the text
     text = text.replace("${prefix}", prefix)
     data = yaml.safe_load(text)
-    
+
     # Save the resolved YAML to a temporary file
     dir_name = os.path.dirname(os.path.abspath(yaml_path))
     resolved_name = f"{prefix}ros2_controllers_resolved.yaml"
@@ -39,7 +39,7 @@ def load_and_apply_prefix(yaml_path, prefix):
         print(f"[INFO] Saved resolved YAML to: {resolved_path}")
     except Exception as e:
         print(f"[WARN] Could not save resolved YAML: {e}")
-    
+
     return resolved_path
 
 
@@ -62,7 +62,11 @@ def generate_launch_description():
     # Resolve YAML path and load controllers with prefix substitution
     try:
         cartesian_velocity_share = get_package_share_directory("cartesian_velocity")
-        yaml_path_str = os.path.join(cartesian_velocity_share, "config", "kinova_cartesian_teleop_controllers.yaml")
+        yaml_path_str = os.path.join(
+            cartesian_velocity_share,
+            "config",
+            "kinova_cartesian_teleop_controllers.yaml",
+        )
         # Load YAML with empty prefix and save resolved YAML
         controllers_yaml_path = load_and_apply_prefix(yaml_path_str, "")
     except Exception as e:
@@ -139,7 +143,12 @@ def generate_launch_description():
     joint_state_broadcaster_spawner = Node(
         package="controller_manager",
         executable="spawner",
-        arguments=["joint_state_broadcaster", "-c", "/controller_manager", "--activate"],
+        arguments=[
+            "joint_state_broadcaster",
+            "-c",
+            "/controller_manager",
+            "--activate",
+        ],
         output="screen",
     )
 
@@ -172,11 +181,13 @@ def generate_launch_description():
     )
 
     # Joystick
-    joystick_params_yaml = PathJoinSubstitution([
-        FindPackageShare("joystick_interface"),
-        "config",
-        "kinova_joystick_parameters.yaml",
-    ])
+    joystick_params_yaml = PathJoinSubstitution(
+        [
+            FindPackageShare("joystick_interface"),
+            "config",
+            "kinova_joystick_parameters.yaml",
+        ]
+    )
     joystick_node = Node(
         package="joystick_interface",
         executable="joystick_input_node",
@@ -186,11 +197,13 @@ def generate_launch_description():
     )
 
     # RViz
-    rviz_config_file = PathJoinSubstitution([
-        FindPackageShare(description_package),
-        "rviz",
-        "view_robot.rviz",
-    ])
+    rviz_config_file = PathJoinSubstitution(
+        [
+            FindPackageShare(description_package),
+            "rviz",
+            "view_robot.rviz",
+        ]
+    )
     rviz_node = Node(
         package="rviz2",
         executable="rviz2",
@@ -200,100 +213,102 @@ def generate_launch_description():
         condition=IfCondition(launch_rviz),
     )
 
-    return LaunchDescription([
-        DeclareLaunchArgument(
-            "robot_type",
-            default_value="gen3",
-            description="Type/series of robot.",
-        ),
-        DeclareLaunchArgument(
-            "robot_ip",
-            default_value="dont-care",
-            description="IP address by which the robot can be reached.",
-        ),
-        DeclareLaunchArgument(
-            "dof",
-            default_value="7",
-            description="DoF of robot.",
-        ),
-        DeclareLaunchArgument(
-            "use_fake_hardware",
-            default_value="false",
-            description="Start robot with fake hardware mirroring command to its states.",
-        ),
-        DeclareLaunchArgument(
-            "fake_sensor_commands",
-            default_value="false",
-            description="Enable fake command interfaces for sensors used for simple simulations.",
-        ),
-        DeclareLaunchArgument(
-            "prefix",
-            default_value="",
-            description="Prefix of the joint names, useful for multi-robot setup.",
-        ),
-        DeclareLaunchArgument(
-            "gripper",
-            default_value="robotiq_2f_85",
-            description='Name of the gripper attached to the arm ("" for none)',
-        ),
-        DeclareLaunchArgument(
-            "use_internal_bus_gripper_comm",
-            default_value="true",
-            description="Use internal bus for gripper communication?",
-        ),
-        DeclareLaunchArgument(
-            "gripper_max_velocity",
-            default_value="100.0",
-            description="Max velocity for gripper commands",
-        ),
-        DeclareLaunchArgument(
-            "gripper_max_force",
-            default_value="100.0",
-            description="Max force for gripper commands",
-        ),
-        DeclareLaunchArgument(
-            "gripper_joint_name",
-            default_value="robotiq_85_left_knuckle_joint",
-            description="Name of the gripper joint",
-        ),
-        DeclareLaunchArgument(
-            "description_package",
-            default_value="kortex_description",
-            description="Robot description package.",
-        ),
-        DeclareLaunchArgument(
-            "controllers_file",
-            default_value="kinova_cartesian_teleop_controllers.yaml",
-            description="Controllers YAML file.",
-        ),
-        DeclareLaunchArgument(
-            "launch_rviz",
-            default_value="false",
-            description="Launch RViz?",
-        ),
-        robot_state_publisher_node,
-        ros2_control_node,
-        joint_state_broadcaster_spawner,
-        # Spawn gripper and fault controllers after joint_state_broadcaster starts
-        RegisterEventHandler(
-            OnProcessExit(
-                target_action=joint_state_broadcaster_spawner,
-                on_exit=[gripper_controller_spawner],
-            )
-        ),
-        RegisterEventHandler(
-            OnProcessExit(
-                target_action=gripper_controller_spawner,
-                on_exit=[fault_controller_spawner],
-            )
-        ),
-        # Spawn cartesian_teleop controller after fault_controller
-        RegisterEventHandler(
-            OnProcessExit(
-                target_action=fault_controller_spawner,
-                on_exit=[cartesian_teleop_spawner],
-            )
-        ),
-        joystick_node,
-        rviz_node,
-    ])
+    return LaunchDescription(
+        [
+            DeclareLaunchArgument(
+                "robot_type",
+                default_value="gen3",
+                description="Type/series of robot.",
+            ),
+            DeclareLaunchArgument(
+                "robot_ip",
+                default_value="dont-care",
+                description="IP address by which the robot can be reached.",
+            ),
+            DeclareLaunchArgument(
+                "dof",
+                default_value="7",
+                description="DoF of robot.",
+            ),
+            DeclareLaunchArgument(
+                "use_fake_hardware",
+                default_value="false",
+                description="Start robot with fake hardware mirroring command to its states.",
+            ),
+            DeclareLaunchArgument(
+                "fake_sensor_commands",
+                default_value="false",
+                description="Enable fake command interfaces for sensors used for simple simulations.",
+            ),
+            DeclareLaunchArgument(
+                "prefix",
+                default_value="",
+                description="Prefix of the joint names, useful for multi-robot setup.",
+            ),
+            DeclareLaunchArgument(
+                "gripper",
+                default_value="robotiq_2f_85",
+                description='Name of the gripper attached to the arm ("" for none)',
+            ),
+            DeclareLaunchArgument(
+                "use_internal_bus_gripper_comm",
+                default_value="true",
+                description="Use internal bus for gripper communication?",
+            ),
+            DeclareLaunchArgument(
+                "gripper_max_velocity",
+                default_value="100.0",
+                description="Max velocity for gripper commands",
+            ),
+            DeclareLaunchArgument(
+                "gripper_max_force",
+                default_value="100.0",
+                description="Max force for gripper commands",
+            ),
+            DeclareLaunchArgument(
+                "gripper_joint_name",
+                default_value="robotiq_85_left_knuckle_joint",
+                description="Name of the gripper joint",
+            ),
+            DeclareLaunchArgument(
+                "description_package",
+                default_value="kortex_description",
+                description="Robot description package.",
+            ),
+            DeclareLaunchArgument(
+                "controllers_file",
+                default_value="kinova_cartesian_teleop_controllers.yaml",
+                description="Controllers YAML file.",
+            ),
+            DeclareLaunchArgument(
+                "launch_rviz",
+                default_value="false",
+                description="Launch RViz?",
+            ),
+            robot_state_publisher_node,
+            ros2_control_node,
+            joint_state_broadcaster_spawner,
+            # Spawn gripper and fault controllers after joint_state_broadcaster starts
+            RegisterEventHandler(
+                OnProcessExit(
+                    target_action=joint_state_broadcaster_spawner,
+                    on_exit=[gripper_controller_spawner],
+                )
+            ),
+            RegisterEventHandler(
+                OnProcessExit(
+                    target_action=gripper_controller_spawner,
+                    on_exit=[fault_controller_spawner],
+                )
+            ),
+            # Spawn cartesian_teleop controller after fault_controller
+            RegisterEventHandler(
+                OnProcessExit(
+                    target_action=fault_controller_spawner,
+                    on_exit=[cartesian_teleop_spawner],
+                )
+            ),
+            joystick_node,
+            rviz_node,
+        ]
+    )
