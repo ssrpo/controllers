@@ -225,9 +225,9 @@ def generate_launch_description():
     # RViz
     rviz_config_file = PathJoinSubstitution(
         [
-            FindPackageShare(description_package),
+            FindPackageShare("kinematic_guides_cartesian_velocity"),
             "rviz",
-            "view_robot.rviz",
+            "goal_markers.rviz",
         ]
     )
     rviz_node = Node(
@@ -236,6 +236,25 @@ def generate_launch_description():
         name="rviz2",
         arguments=["-d", rviz_config_file],
         output="log",
+        condition=IfCondition(launch_rviz),
+    )
+
+    # Goal markers publisher (RViz visualization)
+    goal_marker_node = Node(
+        package="kinematic_guides_cartesian_velocity",
+        executable="goal_marker_publisher",
+        name="goal_marker_publisher",
+        output="screen",
+        parameters=[
+            kg_params_file,
+            {"base_frame": "base_link"},
+            {"ee_frame": "end_effector_link"},
+            {"conf_topic": "/debug/goal_confidences"},
+            {"soft_goal_topic": "/debug/soft_goal"},
+            {"agnostic_goal_topic": "/debug/agnostic_goal"},
+            {"raw_velocity_topic": "/debug/raw_velocity"},
+            {"rate_hz": 10.0},
+        ],
         condition=IfCondition(launch_rviz),
     )
 
@@ -336,5 +355,6 @@ def generate_launch_description():
             ),
             joystick_node,
             rviz_node,
+            goal_marker_node,
         ]
     )
