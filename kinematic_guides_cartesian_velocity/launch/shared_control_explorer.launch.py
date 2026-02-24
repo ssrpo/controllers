@@ -20,6 +20,7 @@ def generate_launch_description():
     host_id = LaunchConfiguration("host_id")
     use_poc2 = LaunchConfiguration("use_POC2")
     launch_rviz = LaunchConfiguration("launch_rviz")
+    use_joystick_interface = LaunchConfiguration("use_joystick_interface")
 
 
     declared_arguments = [
@@ -47,6 +48,11 @@ def generate_launch_description():
                 "launch_rviz",
                 default_value="false",
                 description="Launch RViz?"
+        ),
+        DeclareLaunchArgument(
+            "use_joystick_interface",
+            default_value="true",
+            description="Start joystick_interface node (disable when using tablet UI).",
         )
     ]
 
@@ -135,6 +141,7 @@ def generate_launch_description():
         name='joystick_input_node',
         output='screen',
         parameters=[teleop_config_file],
+        condition=IfCondition(use_joystick_interface),
     )
 
     rviz_node = Node(

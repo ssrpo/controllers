@@ -18,6 +18,7 @@ def generate_launch_description():
     use_sim_time = LaunchConfiguration('use_sim_time')
     use_simulation = LaunchConfiguration("use_simulation")
     spacenav = LaunchConfiguration('spacenav')
+    use_joystick_interface = LaunchConfiguration("use_joystick_interface")
     use_actuator_interface = LaunchConfiguration("use_actuator_interface")
     can_port = LaunchConfiguration("can_port")
     host_id = LaunchConfiguration("host_id")
@@ -58,6 +59,11 @@ def generate_launch_description():
             'spacenav', 
             default_value='True', 
             description='If the spacenav 3D mouse is used'
+        ),
+        DeclareLaunchArgument(
+            "use_joystick_interface",
+            default_value="true",
+            description="Start joystick_interface and joy nodes (disable when using tablet UI)."
         )
     ]
 
@@ -132,12 +138,14 @@ def generate_launch_description():
         name='joystick_input_node',
         output='screen',
         parameters=[teleop_config_file],
+        condition=IfCondition(use_joystick_interface),
     )
 
     joy_node = Node(
         package='joy',
         executable='joy_node',
-        name='joy_node'
+        name='joy_node',
+        condition=IfCondition(use_joystick_interface),
     )
 
     # --------------------------------------------------------------------------
